@@ -78,7 +78,10 @@ export async function runTriggerAction(trigger, scope) {
 				if (!actor?.toggleStatusEffect) return;
 				const overlay = !!trigger.actionEffectOverlay;
 				const active = scope.options?.hasEntered !== false;
-				return actor.toggleStatusEffect(trigger.actionEffectId, { active, overlay });
+				const created = await actor.toggleStatusEffect(trigger.actionEffectId, { active, overlay });
+				if (created instanceof foundry.abstract.Document && fullScope.terrainType?.id)
+					await created.setFlag(moduleName, "source", { terrainTypeId: fullScope.terrainType.id });
+				return created;
 			}
 		}
 	} catch (err) {
