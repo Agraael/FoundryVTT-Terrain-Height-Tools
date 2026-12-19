@@ -80,18 +80,28 @@ export function registerSettings() {
 		type: Boolean,
 		default: true,
 		config: true,
-		onChange: () => { for (const child of canvas.primary?.children ?? []) child.refreshCache?.(); }
+		onChange: () => canvas.terrainHeightGraphicsLayer?._refreshCaches()
+	});
+
+	registerSetting(settingNames.terrainCacheAdaptive, {
+		name: "Adapt terrain cache to zoom",
+		hint: "Use resolution 1 when zoomed out. As you zoom in, sharpen static terrain up to your chosen resolution. Turn this off to use a fixed resolution.",
+		scope: "client",
+		type: Boolean,
+		default: true,
+		config: true,
+		onChange: () => canvas.terrainHeightGraphicsLayer?._refreshCaches()
 	});
 
 	registerSetting(settingNames.terrainCacheResolution, {
 		name: "Terrain cache resolution",
-		hint: "Resolution of the cached terrain bitmap. Higher stays sharper when zoomed in but uses more VRAM.",
+		hint: "Maximum resolution with adaptive caching, or the fixed resolution otherwise. Higher values use more graphics memory.",
 		scope: "client",
 		type: Number,
 		range: { min: 1, max: 4, step: 0.5 },
 		default: 1,
 		config: true,
-		onChange: () => { for (const child of canvas.primary?.children ?? []) child.refreshCache?.(); }
+		onChange: () => canvas.terrainHeightGraphicsLayer?._refreshCaches()
 	});
 
 	registerElevationMarkSettings();

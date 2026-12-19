@@ -3,7 +3,7 @@
 /** @import { Signal } from "@preact/signals-core" */
 import { computed, signal, untracked } from "@preact/signals-core";
 import { showTerrainHeightOnTokenLayer$, showZonesAboveNonZones$, terrainAboveLowerTokens$, terrainHeightLayerVisibilityRadius$, terrainLayerAboveTilesDefault$, useFractionsForLabels$ } from "../../config/settings.mjs";
-import { heightMapProviderId, moduleName, sceneFlags, terrainHeightEditorControlName, tools } from "../../consts.mjs";
+import { heightMapProviderId, moduleName, sceneFlags, settingNames, terrainHeightEditorControlName, tools } from "../../consts.mjs";
 import { refreshAllTokenTerrainSort } from "../../automation/token-terrain-sort.mjs";
 import { refreshElevationMarks } from "../../experimental/terrain-elevation-marks.mjs";
 import { cursorWorldPosition$, invisibleTerrainTypes$, scenePerspectiveGraphicsDisabled$, sceneRenderAboveTilesChoice$ } from "../../stores/canvas.mjs";
@@ -42,6 +42,8 @@ export class TerrainHeightGraphicsLayer extends CanvasLayer {
 
 	#marksDirty = false;
 
+	cacheResolution = 1;
+
 	/** @type {AbortController} */
 	#tearDownController;
 
@@ -68,10 +70,41 @@ export class TerrainHeightGraphicsLayer extends CanvasLayer {
 			.flatMap(([, graphic]) => graphic);
 	}
 
+	#cacheResolutionForZoom() {
+		const limit = game.settings.get(moduleName, settingNames.terrainCacheResolution) || 1;
+		if (!game.settings.get(moduleName, settingNames.terrainCacheAdaptive)) return limit;
+		// Match the setting's half steps. Never supersample beyond the user's limit.
+		const zoom = canvas.stage.scale.x;
+		return Math.min(limit, Math.max(1, Math.ceil(zoom * 2) / 2));
+	}
+
+	_refreshCaches() {
+		this.cacheResolution = this.#cacheResolutionForZoom();
+		for (const graphic of this.#allShapeGraphics) graphic.refreshCache();
+	}
+
 	/** @override */
 	_draw() {
 		this.#tearDownController = new AbortController();
 		const tearDownSignal = this.#tearDownController.signal;
+
+		// Rebuilding a bitmap allocates a new render texture. Wait for zoom to
+		// settle and ignore pans, including auto-panning during a token drag.
+		this.cacheResolution = this.#cacheResolutionForZoom();
+		let zoom = canvas.stage.scale.x;
+		let resizeTimer;
+		const panHook = Hooks.on("canvasPan", () => {
+			if (zoom === canvas.stage.scale.x) return;
+			zoom = canvas.stage.scale.x;
+			clearTimeout(resizeTimer);
+			resizeTimer = setTimeout(() => {
+				if (this.cacheResolution !== this.#cacheResolutionForZoom()) this._refreshCaches();
+			}, 300);
+		});
+		tearDownSignal.addEventListener("abort", () => {
+			Hooks.off("canvasPan", panHook);
+			clearTimeout(resizeTimer);
+		});
 
 		// When terrain types are changed, reload textures and redraw all the shapes
 		abortableSubscribe(terrainTypesWithPreview$, terrainTypes => {

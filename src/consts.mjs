@@ -54,6 +54,7 @@ export const settingNames = /** @type {const} */ ({
 	scaleVisualsToGrid: "scaleVisualsToGrid",
 	smartLabelPlacement: "smartLabelPlacement",
 	terrainAboveLowerTokens: "terrainAboveLowerTokens",
+	terrainCacheAdaptive: "terrainCacheAdaptive",
 	terrainCacheEnabled: "terrainCacheEnabled",
 	terrainCacheResolution: "terrainCacheResolution",
 	terrainHeightLayerVisibilityRadius: "terrainHeightLayerVisibilityRadius",

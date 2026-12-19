@@ -195,8 +195,7 @@ export class TerrainShapeGraphic extends PolygonGraphic {
 	// Bake non-animated content to a bitmap so smooth-graphics stops re-syncing uniforms every frame.
 	refreshCache() {
 		const enabled = game.settings.get(moduleName, settingNames.terrainCacheEnabled);
-		const resolution = game.settings.get(moduleName, settingNames.terrainCacheResolution) || 1;
-		this.setCached(enabled && !this.isAnimated() && !this.#fadeGraphics, resolution);
+		this.setCached(enabled && !this.isAnimated() && !this.#fadeGraphics, this.#parent.cacheResolution);
 	}
 
 	#drawFade() {

@@ -111,7 +111,7 @@ export class TerrainStackViewer extends LitApplicationMixin(ApplicationV2) {
 		(
 			activeControl$.value === "tokens" &&
 			showTerrainStackViewerOnTokenLayer$.value &&
-			(this.#terrainShapesUnderMouse$.value.length > 0 || this.#templatesUnderMouse$.value.length > 0 || this.#tokensUnderMouse$.value.some(isSolidToken))
+			(this.#terrainShapesUnderMouse$.value.length > 0 || this.#templatesUnderMouse$.value.length > 0 || this.#tokensUnderMouse$.value.some(isTerrainToken))
 		));
 
 	constructor() {
@@ -175,7 +175,7 @@ export class TerrainStackViewer extends LitApplicationMixin(ApplicationV2) {
 			return html`<p style="text-align: center;">${l("TERRAINHEIGHTTOOLS.HoverTerrainToShowDetails")}</p>`;
 		}
 
-		const tokenBlocks = tokens.filter(token => !isSolidToken(token)).map(token => {
+		const tokenBlocks = tokens.filter(token => !isTerrainToken(token)).map(token => {
 			const bottom = fromSceneUnits(token.document.elevation);
 			const height = fromSceneUnits(tokenHeightOf(token.document));
 			return { token, bottom, height, top: bottom + height, color: tokenColor(token) };
@@ -218,15 +218,16 @@ export class TerrainStackViewer extends LitApplicationMixin(ApplicationV2) {
 				}
 			});
 		}
-		for (const token of tokens.filter(isSolidToken)) {
+		for (const token of tokens.filter(isTerrainToken)) {
 			const bottom = fromSceneUnits(token.document.elevation);
 			const height = fromSceneUnits(tokenHeightOf(token.document));
 			const color = tokenColor(token);
 			const name = viewableName(token);
+			const kind = l(terrainTokenKey(token));
 			nonZoneShapes.push({
 				shape: { top: bottom + height, elevation: bottom, bottom, height },
 				terrainType: {
-					name: name ? `${name} (${l("TERRAINHEIGHTTOOLS.SolidToken")})` : l("TERRAINHEIGHTTOOLS.SolidToken"),
+					name: name ? `${name} (${kind})` : kind,
 					usesHeight: true,
 					lineType: LINE_TYPES.SOLID,
 					lineWidth: 4,
@@ -449,6 +450,16 @@ function tokenHeightOf(tokenDoc) {
 
 function isSolidToken(token) {
 	return !!game.modules.get("lancer-automations")?.api?.isSolidToken?.(token.document);
+}
+
+function isTerrainToken(token) {
+	return isSolidToken(token) || !!game.modules.get("lancer-automations")?.api?.isDifficultTerrainToken?.(token.document);
+}
+
+function terrainTokenKey(token) {
+	if (isSolidToken(token)) return "TERRAINHEIGHTTOOLS.SolidToken";
+	if (game.modules.get("lancer-automations")?.api?.getLAFlag?.(token.document, "isWreck")) return "TERRAINHEIGHTTOOLS.WreckToken";
+	return "TERRAINHEIGHTTOOLS.DifficultToken";
 }
 
 function tokenColor(token) {
