@@ -28,6 +28,11 @@ const tokensVersion$ = signal(0);
 for (const hook of ["createToken", "updateToken", "deleteToken", "controlToken"])
 	Hooks.on(hook, () => tokensVersion$.value++);
 
+/** @typedef {{ height?: number; label?: string; color?: string }} StackViewerTokenInfo */
+
+/** @type {((tokenDoc: TokenDocument) => StackViewerTokenInfo | null | undefined)[]} */
+const tokenProviders = [];
+
 const tokenColumnX = 174.8;
 const tokenColumnWidth = 41.4;
 const tokenAvatarRadius = 9.5;
@@ -219,15 +224,15 @@ export class TerrainStackViewer extends LitApplicationMixin(ApplicationV2) {
 			});
 		}
 		for (const token of tokens.filter(isTerrainToken)) {
+			const info = tokenInfoOf(token.document);
 			const bottom = fromSceneUnits(token.document.elevation);
 			const height = fromSceneUnits(tokenHeightOf(token.document));
-			const color = tokenColor(token);
+			const color = info.color ? Color.from(info.color).toString() : tokenColor(token);
 			const name = viewableName(token);
-			const kind = l(terrainTokenKey(token));
 			nonZoneShapes.push({
 				shape: { top: bottom + height, elevation: bottom, bottom, height },
 				terrainType: {
-					name: name ? `${name} (${kind})` : kind,
+					name: name ? `${name} (${info.label})` : info.label,
 					usesHeight: true,
 					lineType: LINE_TYPES.SOLID,
 					lineWidth: 4,
@@ -443,23 +448,27 @@ export class TerrainStackViewer extends LitApplicationMixin(ApplicationV2) {
 
 /** @typedef {{ token: foundry.canvas.placeables.Token; bottom: number; height: number; top: number; color: string }} TokenBlock */
 
-function tokenHeightOf(tokenDoc) {
-	const gameplayHeight = game.modules.get("lancer-automations")?.api?.laTokenGameplayHeight;
-	return gameplayHeight ? gameplayHeight(tokenDoc) : getTokenHeight(tokenDoc);
+/** @param {(tokenDoc: TokenDocument) => StackViewerTokenInfo | null | undefined} provider */
+export function registerStackViewerTokenProvider(provider) {
+	tokenProviders.push(provider);
+	tokensVersion$.value++;
 }
 
-function isSolidToken(token) {
-	return !!game.modules.get("lancer-automations")?.api?.isSolidToken?.(token.document);
+/** @returns {StackViewerTokenInfo | null} */
+function tokenInfoOf(tokenDoc) {
+	for (const provider of tokenProviders) {
+		const info = provider(tokenDoc);
+		if (info) return info;
+	}
+	return null;
+}
+
+function tokenHeightOf(tokenDoc) {
+	return tokenInfoOf(tokenDoc)?.height ?? getTokenHeight(tokenDoc);
 }
 
 function isTerrainToken(token) {
-	return isSolidToken(token) || !!game.modules.get("lancer-automations")?.api?.isDifficultTerrainToken?.(token.document);
-}
-
-function terrainTokenKey(token) {
-	if (isSolidToken(token)) return "TERRAINHEIGHTTOOLS.SolidToken";
-	if (game.modules.get("lancer-automations")?.api?.getLAFlag?.(token.document, "isWreck")) return "TERRAINHEIGHTTOOLS.WreckToken";
-	return "TERRAINHEIGHTTOOLS.DifficultToken";
+	return !!tokenInfoOf(token.document)?.label;
 }
 
 function tokenColor(token) {

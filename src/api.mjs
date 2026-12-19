@@ -15,6 +15,7 @@ import { calculateRaysBetweenTokensOrPoints } from "./utils/token-utils.mjs";
 export { getContainingTriggerMatches, isTokenInsideShape } from "./triggers/terrain-containment.mjs";
 
 export { registerCustomConfigUi as registerCustomTerrainTypeConfigUi } from "./applications/terrain-types-config.mjs";
+export { registerStackViewerTokenProvider } from "./applications/terrain-stack-viewer.mjs";
 export { registerTerrainProvider, unregisterTerrainProvider } from "./stores/terrain-manager.mjs";
 
 export { heightMapProviderId, moduleName } from "./consts.mjs";
